@@ -199,12 +199,13 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 
-// ---------- マーカー（状態異常／先攻・後攻） ----------
+// ---------- マーカー（状態異常／先攻・後攻／事変） ----------
 // 通常カードと同サイズ(63×88mm)の縦長カード。文字は横長レイアウトで描いて90度回転して載せる。
 // 状態異常は cards.json の効果文で頻出する「〜できない」系の制限表現から作成。lines は表示時の改行位置。
 const MARKER_PRESETS = [
-  { category: "先攻・後攻", style: "turn", variant: "first", lines: ["先攻"] },
-  { category: "先攻・後攻", style: "turn", variant: "second", lines: ["後攻"] },
+  { category: "先攻・後攻", style: "plain", lines: ["先攻"] },
+  { category: "先攻・後攻", style: "plain", lines: ["後攻"] },
+  { category: "事変", style: "plain", lines: ["事変"] },
   { category: "攻撃制限", lines: ["攻撃", "できない"] },
   { category: "攻撃制限", lines: ["1回までしか", "攻撃できない"] },
   { category: "攻撃制限", lines: ["2回までしか", "攻撃できない"] },
@@ -227,19 +228,20 @@ const MARKER_PRESETS = [
 const markerSettings = {
   rotation: 90, // 文字の向き：90＝右に90度（上から下へ読む）、-90＝左に90度
   bgOpacity: 0.25, // 背景画像の濃さ（0〜1）
+  bgRotation: 0, // 背景画像の回転角度（0 / 90 / 180 / 270）
+  bgImage: null, // 読み込み済みの元画像（回転再計算用）
   bgCanvas: null, // グレースケール化・カードサイズにリサイズ済みの背景
 };
 
-function makeMarkerCard(category, lines, style = "forbid", variant = "") {
+function makeMarkerCard(category, lines, style = "forbid") {
   const text = lines.join("");
   return {
     isMarker: true,
-    cardId: `marker:${category}:${text}`,
+    cardId: `marker:${category}:${style}:${text}`,
     name: `【マーカー】${text}`,
     markerCategory: category,
     markerLines: lines,
     markerStyle: style,
-    markerVariant: variant,
   };
 }
 
@@ -257,42 +259,24 @@ function drawProhibitSign(ctx, cx, cy, r) {
   ctx.stroke();
 }
 
-// 先攻＝黒丸（塗りつぶし）、後攻＝白丸（太枠）。白黒印刷でも区別できる
-function drawTurnBadge(ctx, cx, cy, r, first) {
-  if (first) {
-    ctx.fillStyle = "#000";
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    const lw = Math.round(r * 0.2);
-    ctx.strokeStyle = "#000";
-    ctx.lineWidth = lw;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r - lw / 2, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-}
-
 // 横長レイアウト(880×630)でマーカーの中身を描く（外枠・背景は呼び出し側）
 const MARKER_W = CARD_H_MM * SCALE; // 880
 const MARKER_H = CARD_W_MM * SCALE; // 630
 function drawMarkerContent(ctx, card) {
   const FONT = CARD_FONT;
-  const isTurn = card.markerStyle === "turn";
+  const isPlain = card.markerStyle === "plain";
   const hasBg = !!markerSettings.bgCanvas;
   ctx.textBaseline = "top";
   ctx.textAlign = "center";
 
-  // 左：禁止マーク／先攻後攻バッジ
-  if (isTurn) drawTurnBadge(ctx, 200, MARKER_H / 2 - 8, 130, card.markerVariant === "first");
-  else drawProhibitSign(ctx, 200, MARKER_H / 2 - 8, 130);
+  // 左：禁止マーク（先攻・後攻・事変やマークなし設定のときは描画しない）
+  if (!isPlain) drawProhibitSign(ctx, 200, MARKER_H / 2 - 8, 130);
 
   ctx.textBaseline = "top";
   ctx.textAlign = "center";
 
-  // 右：カテゴリ名＋文言
-  const zoneL = 380;
+  // 右（マークなしの場合は幅全体の中央）：カテゴリ名＋文言
+  const zoneL = isPlain ? MARGIN : 380;
   const zoneR = MARKER_W - MARGIN;
   const zoneCx = (zoneL + zoneR) / 2;
   const fCat = Math.round(MARKER_H * 0.06);
@@ -307,19 +291,24 @@ function drawMarkerContent(ctx, card) {
     ctx.fillStyle = color;
     ctx.fillText(t, x, y);
   };
-  ctx.font = `bold ${fCat}px ${FONT}`;
-  drawText(card.markerCategory || "マーカー", zoneCx, MARGIN + 6, "#444");
-
-  // 文言（最も長い行が右ゾーンに収まるようフォントを自動調整）
-  const maxW = zoneR - zoneL - 10;
   const lines = card.markerLines;
-  let fs = isTurn ? 190 : 104;
+  const catLabel = card.markerCategory || "マーカー";
+  // カテゴリ名と本文が完全一致する場合（「事変」など）は重複を避けて上部ラベルを省略
+  const showCategory = catLabel !== lines.join("");
+  if (showCategory) {
+    ctx.font = `bold ${fCat}px ${FONT}`;
+    drawText(catLabel, zoneCx, MARGIN + 6, "#444");
+  }
+
+  // 文言（最も長い行がゾーン内に収まるようフォントを自動調整）
+  const maxW = zoneR - zoneL - 10;
+  let fs = isPlain ? 190 : 104;
   while (fs > 24) {
     ctx.font = `bold ${fs}px ${FONT}`;
     if (Math.max(...lines.map((l) => ctx.measureText(l).width)) <= maxW) break;
     fs -= 2;
   }
-  const textTop = MARGIN + fCat + 30;
+  const textTop = showCategory ? MARGIN + fCat + 30 : MARGIN + 10;
   const textH = MARKER_H - MARGIN - 40 - textTop;
   while (fs > 24 && lines.length * Math.round(fs * 1.25) > textH) fs -= 2;
   ctx.font = `bold ${fs}px ${FONT}`;
@@ -333,7 +322,12 @@ function drawMarkerContent(ctx, card) {
   // フッター
   const fFoot = Math.round(MARKER_H * 0.03);
   ctx.font = `${fFoot}px ${FONT}`;
-  drawText(`※${isTurn ? "先攻・後攻" : "状態"}マーカー（プレイ用）`, MARKER_W / 2, MARKER_H - fFoot - 14, "#8a8a8a");
+  const footerKind = !isPlain
+    ? "状態"
+    : card.markerCategory === "先攻・後攻" || card.markerCategory === "事変"
+      ? card.markerCategory
+      : "";
+  drawText(`※${footerKind}マーカー（プレイ用）`, MARKER_W / 2, MARKER_H - fFoot - 14, "#8a8a8a");
   ctx.textAlign = "start";
 }
 
@@ -369,8 +363,13 @@ function drawMarker(canvas, card) {
   ctx.restore();
 }
 
-// アップロード画像 → グレースケール化＋カードサイズ(630×880)に「全面を覆う」リサイズ（はみ出しは中央でトリミング）
-function setMarkerBackground(img) {
+// アップロード画像 → 回転＋グレースケール化＋カードサイズ(630×880)に「全面を覆う」リサイズ（はみ出しは中央でトリミング）
+function rebuildMarkerBackground() {
+  const img = markerSettings.bgImage;
+  if (!img) {
+    markerSettings.bgCanvas = null;
+    return;
+  }
   const c = document.createElement("canvas");
   c.width = CANVAS_W;
   c.height = CANVAS_H;
@@ -379,10 +378,16 @@ function setMarkerBackground(img) {
   x.fillRect(0, 0, CANVAS_W, CANVAS_H);
   const iw = img.naturalWidth || img.width;
   const ih = img.naturalHeight || img.height;
-  const sc = Math.max(CANVAS_W / iw, CANVAS_H / ih);
+  const rot = ((markerSettings.bgRotation % 360) + 360) % 360;
+  const swapped = rot === 90 || rot === 270;
+  const sc = Math.max(CANVAS_W / (swapped ? ih : iw), CANVAS_H / (swapped ? iw : ih));
   const w = iw * sc;
   const h = ih * sc;
-  x.drawImage(img, (CANVAS_W - w) / 2, (CANVAS_H - h) / 2, w, h);
+  x.save();
+  x.translate(CANVAS_W / 2, CANVAS_H / 2);
+  x.rotate((rot * Math.PI) / 180);
+  x.drawImage(img, -w / 2, -h / 2, w, h);
+  x.restore();
   const d = x.getImageData(0, 0, CANVAS_W, CANVAS_H);
   const p = d.data;
   for (let i = 0; i < p.length; i += 4) {
@@ -400,7 +405,9 @@ function loadMarkerBackground(file) {
     const img = new Image();
     img.onload = () => {
       try {
-        setMarkerBackground(img);
+        markerSettings.bgImage = img;
+        markerSettings.bgRotation = 0;
+        rebuildMarkerBackground();
         resolve();
       } catch (e) {
         reject(e);
@@ -654,7 +661,12 @@ const toggleMarkerBtn = document.getElementById("toggleMarkerBtn");
 const markerPanel = document.getElementById("markerPanel");
 const markerListEl = document.getElementById("markerList");
 const markerCustomInput = document.getElementById("markerCustomInput");
+const markerCustomProhibitEl = document.getElementById("markerCustomProhibit");
 const markerCustomBtn = document.getElementById("markerCustomBtn");
+
+const DEFAULT_PREVIEW_MARKER = makeMarkerCard("攻撃制限", ["攻撃", "できない"]);
+let currentPreviewMarker = DEFAULT_PREVIEW_MARKER;
+let markerCustomProhibitTouched = false;
 
 function renderMarkerList() {
   markerListEl.innerHTML = "";
@@ -670,9 +682,18 @@ function renderMarkerList() {
     const li = document.createElement("li");
     const label = document.createElement("span");
     label.textContent = preset.lines.join("");
+    const previewCard = () => makeMarkerCard(preset.category, preset.lines, preset.style);
+    li.addEventListener("mouseenter", () => refreshMarkerPreview(previewCard()));
+    li.addEventListener("click", (e) => {
+      if (e.target.tagName !== "BUTTON") refreshMarkerPreview(previewCard());
+    });
     const btn = document.createElement("button");
     btn.textContent = "追加";
-    btn.onclick = () => addToQueue(makeMarkerCard(preset.category, preset.lines, preset.style, preset.variant));
+    btn.onclick = () => {
+      const card = previewCard();
+      addToQueue(card);
+      refreshMarkerPreview(card);
+    };
     li.appendChild(label);
     li.appendChild(btn);
     markerListEl.appendChild(li);
@@ -684,15 +705,25 @@ const markerRotationEl = document.getElementById("markerRotation");
 const markerBgInput = document.getElementById("markerBgInput");
 const markerBgOpacityEl = document.getElementById("markerBgOpacity");
 const markerBgOpacityValEl = document.getElementById("markerBgOpacityVal");
+const markerBgRotateBtn = document.getElementById("markerBgRotateBtn");
 const markerBgClearBtn = document.getElementById("markerBgClearBtn");
 const markerBgStatusEl = document.getElementById("markerBgStatus");
 
-// 設定変更後：マーカーの描画キャッシュを破棄し、プレビューを更新
-async function refreshMarkerPreview() {
-  for (const key of [...imageCache.keys()]) if (String(key).startsWith("marker:")) imageCache.delete(key);
-  const sample = makeMarkerCard("攻撃制限", ["攻撃", "できない"]);
-  await ensureFonts([sample]);
-  markerPreviewImg.src = getCardDataURL(sample);
+function updateMarkerBgControls() {
+  const hasBg = !!markerSettings.bgImage;
+  markerBgRotateBtn.disabled = !hasBg;
+  markerBgClearBtn.disabled = !hasBg;
+  markerBgRotateBtn.textContent = `↻ 背景を90°回転（${markerSettings.bgRotation}°）`;
+}
+
+// プレビューを更新（settingsChanged=true のときはマーカーの描画キャッシュを破棄）
+async function refreshMarkerPreview(card, settingsChanged = false) {
+  if (card) currentPreviewMarker = card;
+  if (settingsChanged) {
+    for (const key of [...imageCache.keys()]) if (String(key).startsWith("marker:")) imageCache.delete(key);
+  }
+  await ensureFonts([currentPreviewMarker]);
+  markerPreviewImg.src = getCardDataURL(currentPreviewMarker);
 }
 
 toggleMarkerBtn.addEventListener("click", () => {
@@ -703,13 +734,13 @@ toggleMarkerBtn.addEventListener("click", () => {
 
 markerRotationEl.addEventListener("change", () => {
   markerSettings.rotation = Number(markerRotationEl.value);
-  refreshMarkerPreview();
+  refreshMarkerPreview(null, true);
 });
 
 markerBgOpacityEl.addEventListener("input", () => {
   markerSettings.bgOpacity = Number(markerBgOpacityEl.value) / 100;
   markerBgOpacityValEl.textContent = `${markerBgOpacityEl.value}%`;
-  refreshMarkerPreview();
+  refreshMarkerPreview(null, true);
 });
 
 markerBgInput.addEventListener("change", async () => {
@@ -718,27 +749,75 @@ markerBgInput.addEventListener("change", async () => {
   markerBgStatusEl.textContent = "読み込み中…";
   try {
     await loadMarkerBackground(file);
+    updateMarkerBgControls();
     markerBgStatusEl.textContent = `背景を設定しました（${file.name}／グレースケール・カードサイズに変換。画像はブラウザ内でのみ処理されます）`;
-    await refreshMarkerPreview();
+    await refreshMarkerPreview(null, true);
   } catch (e) {
     markerBgStatusEl.textContent = "画像を読み込めませんでした（JPEG・PNG・WebPなどをお試しください）。";
   }
 });
 
-markerBgClearBtn.addEventListener("click", () => {
-  markerSettings.bgCanvas = null;
-  markerBgInput.value = "";
-  markerBgStatusEl.textContent = "背景を削除しました。";
-  refreshMarkerPreview();
+markerBgRotateBtn.addEventListener("click", () => {
+  if (!markerSettings.bgImage) return;
+  markerSettings.bgRotation = (markerSettings.bgRotation + 90) % 360;
+  rebuildMarkerBackground();
+  updateMarkerBgControls();
+  refreshMarkerPreview(null, true);
 });
 
+markerBgClearBtn.addEventListener("click", () => {
+  markerSettings.bgImage = null;
+  markerSettings.bgCanvas = null;
+  markerSettings.bgRotation = 0;
+  markerBgInput.value = "";
+  updateMarkerBgControls();
+  markerBgStatusEl.textContent = "背景を削除しました。";
+  refreshMarkerPreview(null, true);
+});
+
+function parseCustomMarkerLines(raw) {
+  return raw.trim().split("/").map((l) => l.trim()).filter(Boolean).slice(0, 5);
+}
+
+function buildCustomMarkerCard() {
+  const lines = parseCustomMarkerLines(markerCustomInput.value);
+  if (!lines.length) return null;
+  const style = markerCustomProhibitEl.checked ? "forbid" : "plain";
+  return makeMarkerCard("カスタム", lines, style);
+}
+
 // 自由入力：改行位置は「/」で指定（例：次のターン/攻撃できない）。省略時は全体を1行として自動縮小
-markerCustomBtn.addEventListener("click", () => {
-  const raw = markerCustomInput.value.trim();
-  if (!raw) return;
-  const lines = raw.split("/").map((l) => l.trim()).filter(Boolean).slice(0, 5);
-  addToQueue(makeMarkerCard("カスタム", lines));
+markerCustomInput.addEventListener("input", () => {
+  const lines = parseCustomMarkerLines(markerCustomInput.value);
+  if (!markerCustomProhibitTouched) {
+    markerCustomProhibitEl.checked = !/先攻|後攻|事変/.test(lines.join(""));
+  }
+  const card = buildCustomMarkerCard();
+  refreshMarkerPreview(card || DEFAULT_PREVIEW_MARKER);
+});
+
+markerCustomProhibitEl.addEventListener("change", () => {
+  markerCustomProhibitTouched = true;
+  const card = buildCustomMarkerCard();
+  if (card) refreshMarkerPreview(card);
+});
+
+function addCustomMarker() {
+  const card = buildCustomMarkerCard();
+  if (!card) return;
+  addToQueue(card);
+  refreshMarkerPreview(card);
   markerCustomInput.value = "";
+  markerCustomProhibitTouched = false;
+  markerCustomProhibitEl.checked = true;
+}
+
+markerCustomBtn.addEventListener("click", addCustomMarker);
+markerCustomInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.isComposing) {
+    e.preventDefault();
+    addCustomMarker();
+  }
 });
 
 renderMarkerList();

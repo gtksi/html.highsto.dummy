@@ -291,15 +291,20 @@ main {
 .csv-missing { color: #b45309; font-size: 0.78rem; margin-top: 4px; }
 
 .marker-list { list-style: none; margin: 8px 0; padding: 0; }
-.marker-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #eee; font-size: 0.9rem; }
+.marker-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 4px; border-bottom: 1px solid #eee; font-size: 0.9rem; }
+.marker-list li:not(.marker-heading) { cursor: pointer; }
+.marker-list li:not(.marker-heading):hover { background: #f5f5f5; }
 .marker-list li.marker-heading { font-weight: 600; color: var(--muted); font-size: 0.78rem; border-bottom: 1px solid #ccc; padding-top: 12px; }
 .marker-list button, .marker-custom button { border: none; background: var(--accent); color: white; padding: 6px 12px; border-radius: 6px; font-size: 0.85rem; cursor: pointer; }
-.marker-custom { display: flex; gap: 8px; margin-top: 8px; }
-.marker-custom input { flex: 1; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 0.85rem; }
+.marker-custom { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.marker-custom input[type="text"] { flex: 1; min-width: 180px; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 0.85rem; }
+.marker-custom-opt { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; white-space: nowrap; cursor: pointer; user-select: none; }
 
 .marker-settings { display: flex; gap: 14px; align-items: flex-start; margin: 10px 0; }
 .marker-preview { width: 126px; height: 176px; border: 1px solid #ccc; background: #fff; flex: none; }
 .marker-settings-controls { display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; min-width: 0; }
 .marker-settings-controls label { display: flex; flex-direction: column; gap: 3px; }
 .marker-settings-controls input[type="file"] { max-width: 100%; font-size: 0.8rem; }
-.marker-settings-controls .secondary { background: #fff; color: #222; border: 1px solid #ccc; align-self: flex-start; }
+.marker-settings-controls .secondary { background: #fff; color: #222; border: 1px solid #ccc; align-self: flex-start; padding: 6px 10px; border-radius: 6px; font-size: 0.85rem; cursor: pointer; }
+.marker-settings-controls .secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+.marker-bg-actions { display: flex; flex-wrap: wrap; gap: 6px; }
