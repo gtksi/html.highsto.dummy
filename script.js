@@ -76,18 +76,20 @@ function drawCard(canvas, card) {
   const fFoot = Math.round(CANVAS_W * 0.021);
   const FONT = CARD_FONT;
 
-  // ランクバッジ
+  const isEvent = card.attackDefense === "事変";
+
+  // ランク／レベルバッジ
   ctx.font = `bold ${fSmall}px ${FONT}`;
   ctx.textBaseline = "top";
-  const rankTxt = `ランク${card.rank ?? ""}`;
+  const rankTxt = `${isEvent ? "レベル" : "ランク"}${card.rank ?? ""}`;
   const badgeW = Math.round(CANVAS_W * 0.28);
   const badgeH = Math.round(fSmall * 1.7);
   roundRect(ctx, MARGIN, y, badgeW, badgeH, 8);
   ctx.fillStyle = "#000";
   ctx.fillText(rankTxt, MARGIN + 12, y + badgeH * 0.18);
 
-  // 攻/防 + パワー
-  const adpTxt = `${card.attackDefense ?? ""} / ${card.power ?? ""}`;
+  // 攻/防 + パワー（事変の場合はパワーを表示しない）
+  const adpTxt = isEvent ? "事変" : `${card.attackDefense ?? ""} / ${card.power ?? ""}`;
   const adpW = ctx.measureText(adpTxt).width;
   ctx.fillText(adpTxt, CANVAS_W - MARGIN - adpW, y + badgeH * 0.18);
 
