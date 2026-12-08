@@ -20,7 +20,26 @@ const SHRINK_Y_MM = 4; // 上下4mmずつ縮小（2mm+追加2mm）
 const PAGE_W_MM = 210;
 const PAGE_H_MM = 297;
 
+const QUEUE_STORAGE_KEY = "highsto_proxy_queue_v1";
 let queue = []; // { card, qty }
+
+function saveQueue() {
+  try {
+    localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queue));
+  } catch (_) {}
+}
+
+function loadQueue() {
+  try {
+    const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return;
+    queue = parsed
+      .filter((e) => e && e.card && typeof e.card === "object" && Number.isFinite(Number(e.qty)) && Number(e.qty) >= 1)
+      .map((e) => ({ card: e.card, qty: Math.floor(Number(e.qty)) }));
+  } catch (_) {}
+}
 
 // ---------- テキスト折り返し（CJK：文字単位） ----------
 function wrapText(ctx, text, maxWidth) {
@@ -98,19 +117,19 @@ function drawCard(canvas, card) {
   // 通称
   if (!isEmpty(card.alias)) {
     ctx.font = `${fAlias}px ${FONT}`;
-    ctx.fillStyle = "#5a5a5a";
+    ctx.fillStyle = "#000000";
     ctx.fillText(`『${card.alias}』`, MARGIN, y);
     y += fAlias + 10;
   }
 
   // カード名
   ctx.font = `bold ${fName}px ${FONT}`;
-  ctx.fillStyle = "#000";
+  ctx.fillStyle = "#000000";
   y = drawWrapped(ctx, card.name ?? "", MARGIN, y, CANVAS_W - 2 * MARGIN, Math.round(fName * 1.15)) + 6;
 
   // 属性
   ctx.font = `${fAttr}px ${FONT}`;
-  ctx.fillStyle = "#505050";
+  ctx.fillStyle = "#000000";
   y = drawWrapped(ctx, card.attribute ?? "", MARGIN, y, CANVAS_W - 2 * MARGIN, Math.round(fAttr * 1.3)) + 10;
 
   // 区切り線
@@ -136,10 +155,10 @@ function drawCard(canvas, card) {
     const lh = Math.round(fFlavor * 1.4);
     const boxH = lines.length * lh + 24;
     const boxTop = CANVAS_H - MARGIN - boxH;
-    ctx.strokeStyle = "#969696";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#333333";
+    ctx.lineWidth = 2.5;
     ctx.strokeRect(MARGIN, boxTop, CANVAS_W - 2 * MARGIN, boxH);
-    ctx.fillStyle = "#646464";
+    ctx.fillStyle = "#000000";
     let fy = boxTop + 10;
     for (const line of lines) {
       ctx.fillText(line, MARGIN + 10, fy);
@@ -149,7 +168,7 @@ function drawCard(canvas, card) {
 
   // フッター
   ctx.font = `${fFoot}px ${FONT}`;
-  ctx.fillStyle = "#969696";
+  ctx.fillStyle = "#444444";
   const footTxt = "※代理カード用メモ（プレイ用参考データ）";
   const footW = ctx.measureText(footTxt).width;
   ctx.fillText(footTxt, (CANVAS_W - footW) / 2, CANVAS_H - fFoot - 14);
@@ -167,20 +186,20 @@ function drawEffect(ctx, y, name, mark, content, F) {
     const headerW = ctx.measureText(name).width;
     if (!isEmpty(mark) && mark !== "なし") {
       ctx.font = `${F.fEffMark}px ${F.FONT}`;
-      ctx.fillStyle = "#3c3c3c";
+      ctx.fillStyle = "#000000";
       ctx.fillText(`【${mark}】`, MARGIN + headerW + 12, y + 6);
     }
     y += F.fEffName + 12;
   } else if (!isEmpty(mark) && mark !== "なし") {
     ctx.font = `${F.fEffMark}px ${F.FONT}`;
-    ctx.fillStyle = "#3c3c3c";
+    ctx.fillStyle = "#000000";
     ctx.fillText(`【${mark}】`, MARGIN, y);
     y += F.fEffMark + 10;
   }
 
   if (hasContent) {
     ctx.font = `${F.fEffBody}px ${F.FONT}`;
-    ctx.fillStyle = "#141414";
+    ctx.fillStyle = "#000000";
     y = drawWrapped(ctx, content, MARGIN, y, CANVAS_W - 2 * MARGIN, Math.round(F.fEffBody * 1.4));
   }
   y += 24;
@@ -299,7 +318,7 @@ function drawMarkerContent(ctx, card) {
   const showCategory = catLabel !== lines.join("");
   if (showCategory) {
     ctx.font = `bold ${fCat}px ${FONT}`;
-    drawText(catLabel, zoneCx, MARGIN + 6, "#444");
+    drawText(catLabel, zoneCx, MARGIN + 6, "#000000");
   }
 
   // 文言（最も長い行がゾーン内に収まるようフォントを自動調整）
@@ -329,7 +348,7 @@ function drawMarkerContent(ctx, card) {
     : card.markerCategory === "先攻・後攻" || card.markerCategory === "事変"
       ? card.markerCategory
       : "";
-  drawText(`※${footerKind}マーカー（プレイ用）`, MARKER_W / 2, MARKER_H - fFoot - 14, "#8a8a8a");
+  drawText(`※${footerKind}マーカー（プレイ用）`, MARKER_W / 2, MARKER_H - fFoot - 14, "#444444");
   ctx.textAlign = "start";
 }
 
@@ -463,8 +482,33 @@ function getCardDataURL(card) {
   return url;
 }
 
+// ページ外周に裁断用ガイド線（トンボ）を描画
+function drawCropMarks(pdf, xLines, yLines, gridLeft, gridTop, gridRight, gridBottom) {
+  const gap = 1.5;
+  const tick = 6;
+  const topY1 = Math.max(1, gridTop - gap - tick);
+  const topY2 = Math.max(1, gridTop - gap);
+  const botY1 = Math.min(PAGE_H_MM - 1, gridBottom + gap);
+  const botY2 = Math.min(PAGE_H_MM - 1, gridBottom + gap + tick);
+  const leftX1 = Math.max(1, gridLeft - gap - tick);
+  const leftX2 = Math.max(1, gridLeft - gap);
+  const rightX1 = Math.min(PAGE_W_MM - 1, gridRight + gap);
+  const rightX2 = Math.min(PAGE_W_MM - 1, gridRight + gap + tick);
+
+  pdf.setDrawColor(60);
+  pdf.setLineWidth(0.25);
+  for (const x of xLines) {
+    pdf.line(x, topY1, x, topY2);
+    pdf.line(x, botY1, x, botY2);
+  }
+  for (const y of yLines) {
+    pdf.line(leftX1, y, leftX2, y);
+    pdf.line(rightX1, y, rightX2, y);
+  }
+}
+
 // ---------- PDF生成 ----------
-function buildPDF(cardList) {
+function buildPDF(cardList, withCropMarks = true) {
   const { jsPDF } = window.jspdf;
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
 
@@ -479,6 +523,8 @@ function buildPDF(cardList) {
   for (let start = 0; start < cardList.length; start += perPage) {
     if (start > 0) pdf.addPage();
     const chunk = cardList.slice(start, start + perPage);
+    const xLines = new Set();
+    const yLines = new Set();
     chunk.forEach((card, i) => {
       const col = i % COLS;
       const row = Math.floor(i / COLS);
@@ -488,7 +534,14 @@ function buildPDF(cardList) {
       const y = cellY + SHRINK_Y_MM;
       const dataUrl = getCardDataURL(card);
       pdf.addImage(dataUrl, "PNG", x, y, drawW, drawH);
+      xLines.add(x);
+      xLines.add(x + drawW);
+      yLines.add(y);
+      yLines.add(y + drawH);
     });
+    if (withCropMarks) {
+      drawCropMarks(pdf, xLines, yLines, marginX, marginY, marginX + gridW, marginY + gridH);
+    }
   }
   pdf.save("highsto_proxy_memo.pdf");
 }
@@ -498,6 +551,8 @@ const searchBox = document.getElementById("searchBox");
 const resultsEl = document.getElementById("results");
 const queueEl = document.getElementById("queue");
 const totalCountEl = document.getElementById("totalCount");
+const clearQueueBtn = document.getElementById("clearQueueBtn");
+const cropMarksCheckbox = document.getElementById("cropMarksCheckbox");
 const generateBtn = document.getElementById("generateBtn");
 const statusEl = document.getElementById("status");
 const filterAttackDefenseEl = document.getElementById("filterAttackDefense");
@@ -637,7 +692,16 @@ function renderQueue() {
   });
   totalCountEl.textContent = `(${total}枚)`;
   generateBtn.disabled = total === 0;
+  clearQueueBtn.disabled = total === 0;
+  saveQueue();
 }
+
+clearQueueBtn.addEventListener("click", () => {
+  if (!queue.length) return;
+  if (!confirm("選択中のカードをすべて削除しますか？")) return;
+  queue = [];
+  renderQueue();
+});
 
 searchBox.addEventListener("input", runSearch);
 filterAttackDefenseEl.addEventListener("change", runSearch);
@@ -652,7 +716,7 @@ generateBtn.addEventListener("click", async () => {
     for (let i = 0; i < entry.qty; i++) cardList.push(entry.card);
   });
   const fontOk = await ensureFonts(queue.map((e) => e.card));
-  buildPDF(cardList);
+  buildPDF(cardList, cropMarksCheckbox.checked);
   statusEl.textContent = `完了：${cardList.length}枚を出力しました` +
     (fontOk ? "" : "（UD書体を取得できなかったため、標準ゴシック体で出力）");
   generateBtn.disabled = false;
@@ -947,6 +1011,134 @@ csvImportBtn.addEventListener("click", () => {
   }
   importCSV(text);
 });
+
+// ---------- 自由作成の代理カード ----------
+const toggleCustomCardBtn = document.getElementById("toggleCustomCardBtn");
+const customCardPanel = document.getElementById("customCardPanel");
+const customCardPreviewImg = document.getElementById("customCardPreview");
+const ccAttackDefenseEl = document.getElementById("ccAttackDefense");
+const ccRankLabelEl = document.getElementById("ccRankLabel");
+const ccRankEl = document.getElementById("ccRank");
+const ccPowerEl = document.getElementById("ccPower");
+const ccNameEl = document.getElementById("ccName");
+const ccAliasEl = document.getElementById("ccAlias");
+const ccAttributeEl = document.getElementById("ccAttribute");
+const ccEffName1El = document.getElementById("ccEffName1");
+const ccMark1El = document.getElementById("ccMark1");
+const ccEffBody1El = document.getElementById("ccEffBody1");
+const ccEffName2El = document.getElementById("ccEffName2");
+const ccMark2El = document.getElementById("ccMark2");
+const ccEffBody2El = document.getElementById("ccEffBody2");
+const ccColumnEl = document.getElementById("ccColumn");
+const ccQtyEl = document.getElementById("ccQty");
+const ccAddBtn = document.getElementById("ccAddBtn");
+const ccResetBtn = document.getElementById("ccResetBtn");
+
+function buildCustomProxyCard(forPreview = false) {
+  const attackDefense = ccAttackDefenseEl.value;
+  const isEvent = attackDefense === "事変";
+  const rank = ccRankEl.value.trim();
+  const power = isEvent ? "0" : ccPowerEl.value.trim();
+  const name = ccNameEl.value.trim() || (forPreview ? "（カード名）" : "");
+  const alias = ccAliasEl.value.trim();
+  const attribute = ccAttributeEl.value.trim();
+  const effectName1 = ccEffName1El.value.trim();
+  const mark1 = ccMark1El.value.trim() || "なし";
+  const effectContent1 = ccEffBody1El.value.trim();
+  const effectName2 = ccEffName2El.value.trim();
+  const mark2 = ccMark2El.value.trim() || "なし";
+  const effectContent2 = ccEffBody2El.value.trim();
+  const column = ccColumnEl.value.trim();
+  const cardId = forPreview
+    ? "custom:__preview__"
+    : `custom:${[name, alias, attackDefense, rank, power, attribute, effectName1, mark1, effectContent1, effectName2, mark2, effectContent2, column].join("|")}`;
+  return {
+    cardId,
+    rank,
+    alias,
+    name,
+    attackDefense,
+    power,
+    attribute,
+    effectName1,
+    mark1,
+    effectContent1,
+    effectName2,
+    mark2,
+    effectContent2,
+    column,
+  };
+}
+
+function syncCustomCardFieldState() {
+  const isEvent = ccAttackDefenseEl.value === "事変";
+  ccRankLabelEl.textContent = isEvent ? "レベル" : "ランク";
+  ccPowerEl.disabled = isEvent;
+}
+
+async function refreshCustomCardPreview() {
+  syncCustomCardFieldState();
+  const card = buildCustomProxyCard(true);
+  imageCache.delete(card.cardId);
+  await ensureFonts([card]);
+  customCardPreviewImg.src = getCardDataURL(card);
+}
+
+toggleCustomCardBtn.addEventListener("click", () => {
+  const open = customCardPanel.style.display === "none";
+  customCardPanel.style.display = open ? "block" : "none";
+  if (open) refreshCustomCardPreview();
+});
+
+[
+  ccAttackDefenseEl,
+  ccRankEl,
+  ccPowerEl,
+  ccNameEl,
+  ccAliasEl,
+  ccAttributeEl,
+  ccEffName1El,
+  ccMark1El,
+  ccEffBody1El,
+  ccEffName2El,
+  ccMark2El,
+  ccEffBody2El,
+  ccColumnEl,
+].forEach((el) => {
+  el.addEventListener("input", refreshCustomCardPreview);
+  el.addEventListener("change", refreshCustomCardPreview);
+});
+
+ccAddBtn.addEventListener("click", () => {
+  const name = ccNameEl.value.trim();
+  if (!name) {
+    ccNameEl.focus();
+    return;
+  }
+  const qty = Math.max(1, parseInt(ccQtyEl.value, 10) || 1);
+  addToQueue(buildCustomProxyCard(false), qty);
+});
+
+ccResetBtn.addEventListener("click", () => {
+  ccAttackDefenseEl.value = "攻";
+  ccRankEl.value = "1";
+  ccPowerEl.value = "3000";
+  ccNameEl.value = "";
+  ccAliasEl.value = "";
+  ccAttributeEl.value = "";
+  ccEffName1El.value = "";
+  ccMark1El.value = "";
+  ccEffBody1El.value = "";
+  ccEffName2El.value = "";
+  ccMark2El.value = "";
+  ccEffBody2El.value = "";
+  ccColumnEl.value = "";
+  ccQtyEl.value = "1";
+  refreshCustomCardPreview();
+});
+
+loadQueue();
+renderQueue();
 
 loadData().then(() => {
   populateFilterOptions();

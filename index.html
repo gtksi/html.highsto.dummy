@@ -73,10 +73,79 @@
       </div>
     </section>
 
+    <section class="custom-card-section">
+      <button id="toggleCustomCardBtn" type="button" class="csv-toggle">✏️ 自由作成の代理カードを追加</button>
+      <div id="customCardPanel" class="csv-panel" style="display:none">
+        <p class="hint">未収録カードやオリジナルカードの代理メモを作成してキューに追加できます。</p>
+        <div class="custom-card-layout">
+          <img id="customCardPreview" class="custom-card-preview" alt="自由作成カードのプレビュー" />
+          <div class="custom-card-form">
+            <div class="custom-card-row">
+              <label>種別
+                <select id="ccAttackDefense">
+                  <option value="攻">攻</option>
+                  <option value="防">防</option>
+                  <option value="両">両</option>
+                  <option value="事変">事変</option>
+                </select>
+              </label>
+              <label><span id="ccRankLabel">ランク</span>
+                <input id="ccRank" type="text" value="1" maxlength="4" />
+              </label>
+              <label>パワー
+                <input id="ccPower" type="text" value="3000" placeholder="例：3000" />
+              </label>
+            </div>
+            <div class="custom-card-row">
+              <label class="grow">カード名 <span class="req">*</span>
+                <input id="ccName" type="text" placeholder="例：織田信長" autocomplete="off" />
+              </label>
+              <label class="grow">通称（任意）
+                <input id="ccAlias" type="text" placeholder="例：第六天魔王" autocomplete="off" />
+              </label>
+            </div>
+            <label>属性（任意）
+              <input id="ccAttribute" type="text" placeholder="例：日本・戦国" autocomplete="off" />
+            </label>
+            <fieldset class="custom-card-effect">
+              <legend>効果1（任意）</legend>
+              <div class="custom-card-row">
+                <input id="ccEffName1" type="text" class="grow" placeholder="能力名（例：天下布武）" autocomplete="off" />
+                <input id="ccMark1" type="text" class="mark-input" placeholder="マーク（例：召）" autocomplete="off" />
+              </div>
+              <textarea id="ccEffBody1" rows="2" placeholder="効果文"></textarea>
+            </fieldset>
+            <fieldset class="custom-card-effect">
+              <legend>効果2（任意）</legend>
+              <div class="custom-card-row">
+                <input id="ccEffName2" type="text" class="grow" placeholder="能力名" autocomplete="off" />
+                <input id="ccMark2" type="text" class="mark-input" placeholder="マーク" autocomplete="off" />
+              </div>
+              <textarea id="ccEffBody2" rows="2" placeholder="効果文"></textarea>
+            </fieldset>
+            <label>フレーバーテキスト（任意）
+              <input id="ccColumn" type="text" placeholder="解説・コラム" autocomplete="off" />
+            </label>
+            <div class="custom-card-actions">
+              <label class="qty-label">枚数
+                <input id="ccQty" type="number" min="1" max="40" value="1" />
+              </label>
+              <button id="ccAddBtn" type="button">キューに追加</button>
+              <button id="ccResetBtn" type="button" class="secondary">入力をクリア</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="queue-section">
-      <h2>選択中のカード <span id="totalCount">(0枚)</span></h2>
+      <div class="queue-header">
+        <h2>選択中のカード <span id="totalCount">(0枚)</span></h2>
+        <button id="clearQueueBtn" type="button" class="secondary" disabled>すべて削除</button>
+      </div>
       <ul id="queue" class="queue"></ul>
       <p class="hint">1枚のA4に最大9枚まで配置されます。9枚を超える分は自動で次のページに送られます。</p>
+      <label class="pdf-option"><input id="cropMarksCheckbox" type="checkbox" checked /> 裁断用ガイド線（トンボ）を印刷する</label>
       <button id="generateBtn" disabled>PDFを生成してダウンロード</button>
       <p id="status" class="status"></p>
     </section>

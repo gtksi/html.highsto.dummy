@@ -305,6 +305,38 @@ main {
 .marker-settings-controls { display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; min-width: 0; }
 .marker-settings-controls label { display: flex; flex-direction: column; gap: 3px; }
 .marker-settings-controls input[type="file"] { max-width: 100%; font-size: 0.8rem; }
-.marker-settings-controls .secondary { background: #fff; color: #222; border: 1px solid #ccc; align-self: flex-start; padding: 6px 10px; border-radius: 6px; font-size: 0.85rem; cursor: pointer; }
-.marker-settings-controls .secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+.marker-settings-controls .secondary,
+.csv-panel button.secondary,
+.queue-header button.secondary { background: #fff; color: #222; border: 1px solid #ccc; padding: 6px 10px; border-radius: 6px; font-size: 0.85rem; cursor: pointer; }
+.marker-settings-controls .secondary { align-self: flex-start; }
+.marker-settings-controls .secondary:disabled,
+.queue-header button.secondary:disabled { opacity: 0.45; cursor: not-allowed; }
 .marker-bg-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.queue-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.queue-header h2 { margin: 0; }
+.pdf-option { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; margin: 6px 0 10px; cursor: pointer; user-select: none; }
+
+.custom-card-layout { display: flex; gap: 14px; align-items: flex-start; margin-top: 10px; }
+.custom-card-preview { width: 150px; height: 210px; border: 1px solid #ccc; background: #fff; flex: none; }
+.custom-card-form { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; font-size: 0.85rem; }
+.custom-card-form label { display: flex; flex-direction: column; gap: 3px; }
+.custom-card-form input[type="text"],
+.custom-card-form input[type="number"],
+.custom-card-form select,
+.custom-card-form textarea { padding: 6px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 0.85rem; font-family: inherit; margin: 0; }
+.custom-card-form textarea { resize: vertical; }
+.custom-card-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.custom-card-row .grow { flex: 1; min-width: 140px; }
+.custom-card-row .mark-input { width: 120px; }
+.custom-card-effect { border: 1px solid #ddd; border-radius: 6px; padding: 8px; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.custom-card-effect legend { font-size: 0.78rem; color: var(--muted); padding: 0 4px; }
+.custom-card-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.custom-card-actions .qty-label { flex-direction: row; align-items: center; gap: 6px; }
+.custom-card-actions input[type="number"] { width: 64px; }
+.req { color: #d84343; }
+
+@media (max-width: 600px) {
+  .custom-card-layout { flex-direction: column; }
+  .custom-card-preview { width: 126px; height: 176px; }
+}
